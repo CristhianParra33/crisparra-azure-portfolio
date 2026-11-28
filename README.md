@@ -1,5 +1,7 @@
 # Cris Parra — Azure Administrator Portfolio (AZ-104)
 
+🌐 **Language:** **English** | [Español](README.es.md)
+
 Hands-on Microsoft Azure administration labs and projects aligned with the **AZ-104** exam objectives.  
 Each lab documents architecture, implementation steps, sanitized portal/CLI evidence, operational troubleshooting notes, and full resource cleanup to control cloud costs.
 
