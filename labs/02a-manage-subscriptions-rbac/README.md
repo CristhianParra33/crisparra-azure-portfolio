@@ -1,62 +1,45 @@
+**🇺🇸 English** | [🇲🇽 Español](README.es.md)
 # Lab 02a — Manage Subscriptions and RBAC (AZ-104)
 
-## Objetivo
-Configurar **Management Groups** y administrar acceso con **RBAC**, incluyendo la creación y asignación de un **rol personalizado**.
+## Objective
+Configure **Azure Management Groups** to organize subscription governance, delegate access using **built-in RBAC roles**, create a **custom RBAC role** with explicit permission exclusions, and audit role changes through the **Activity Log**.
 
-## Evidencias (paso a paso)
-
-### 1) Habilitar “Administración del acceso para los recursos de Azure” (Entra ID)
-Se validó/activó la opción en **Entra ID → Propiedades**.
-
-![Entra ID - Propiedades](images/lab02a_01_entra_properties_access_mgmt_yes.png)
-
----
-
-### 2) Visualizar Management Groups (estado inicial)
-Se revisó la jerarquía inicial en **Resource Manager → Grupos de administración** (Tenant Root Group).
-
-![Lista inicial de MG](images/lab02a_02_management_groups_list.png)
+## Tasks Completed
+1. **Implement Management Groups (`az104-mg1`):** Verified global Azure resource access management in Microsoft Entra ID, created the `az104-mg1` management group under the Tenant Root Group, and moved the subscription into it.
+2. **Assign a built-in Azure role (`Virtual Machine Contributor`):** Assigned the `Virtual Machine Contributor` role to the `helpdesk` security group scoped to `az104-mg1`.
+3. **Create a custom RBAC role (`Custom Support Request`):** Cloned the built-in `Support Request Contributor` role, excluded `Microsoft.Support/register/action` via `NotActions`, and restricted `AssignableScopes` to `az104-mg1`.
+4. **Audit changes with Activity Log:** Verified both `Create role assignment` and `Create or update custom role definition` operations succeeded at the management group scope.
+5. **Cleanup:** Removed the role assignment, deleted the custom role definition, moved the subscription back to the Tenant Root Group, deleted `az104-mg1`, and removed the `helpdesk` group.
 
 ---
 
-### 3) Crear el Management Group **AZ104-MG**
-Se creó el management group **AZ104-MG**.
+## Evidence (Sanitized Screenshots)
 
-![AZ104-MG creado](images/lab02a_03_az104_mg_created.png)
+### 1. Management Group Created & Subscription Moved (`az104-mg1`)
+![Management group hierarchy with subscription](screenshots/lab02a_01_management_group_subscription.jpg)
 
----
+### 2. Built-in Role Assignment (`Virtual Machine Contributor` -> `helpdesk`)
+![Virtual Machine Contributor assigned to helpdesk](screenshots/lab02a_02_vm_contributor_assignment.jpg)
 
-### 4) Mover la suscripción al Management Group **AZ104-MG**
-Se movió la suscripción para que quedara bajo **AZ104-MG**.
+### 3. Custom RBAC Role JSON Definition (`Custom Support Request`)
+![Custom Support Request JSON definition](screenshots/lab02a_03_custom_role_json.jpg)
 
-![Suscripción dentro de AZ104-MG](images/lab02a_04_subscription_in_az104_mg.png)
-
----
-
-### 5) Asignar rol integrado “Colaborador de la máquina virtual” al grupo **helpdesk**
-En **AZ104-MG → Control de acceso (IAM)** se asignó el rol **Colaborador de la máquina virtual** al grupo **helpdesk**.
-
-![VM Contributor asignado](images/lab02a_05_vm_contributor_assigned_to_helpdesk.png)
+### 4. Governance & RBAC Audit in Activity Log
+![Activity Log audit showing role assignment and custom role creation](screenshots/lab02a_04_activity_log_audit.jpg)
 
 ---
 
-### 6) Crear rol personalizado “Help Desk Operator”
-Se creó el rol personalizado y se definieron permisos en la pestaña **Permisos**.
+## Azure CLI Equivalent Commands
 
-![Permisos rol personalizado](images/lab02a_06_custom_role_permissions.png)
+```bash
+# 1. Create management group and move subscription
+az account management-group create \
+  --name "az104-mg1" \
+  --display-name "az104-mg1"
 
----
+az account management-group subscription add \
+  --name "az104-mg1" \
+  --subscription "<subscription-id>"
 
-### 7) Asignar rol personalizado “Help Desk Operator” al grupo **helpdesk**
-Se asignó el rol **Help Desk Operator** al grupo **helpdesk** a nivel del management group **AZ104-MG**.
-
-![Rol personalizado asignado](images/lab02a_07_custom_role_assigned_to_helpdesk.png)
-
----
-
-## Notas
-Se aplicó ocultamiento/difuminado de datos sensibles (IDs, correos, tenant/subscription IDs).
-
-## Cleanup
-See: [cleanup.md](cleanup.md)
-
+# 2. Assign built-in Virtual Machine Contributor role to helpdesk group
+az role assignment create \
