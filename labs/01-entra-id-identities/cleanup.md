@@ -13,4 +13,5 @@ To keep the Microsoft Entra ID tenant clean after completing the lab:
 ```bash
 az ad group delete --group "IT Lab Administrators"
 az ad user delete --id "az104-user1@<your-domain>.onmicrosoft.com"
+az ad user delete --id "<guest-user-object-id>"
 ```
