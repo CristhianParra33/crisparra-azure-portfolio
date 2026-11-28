@@ -1,3 +1,4 @@
+**🇺🇸 English** | [🇲🇽 Español](README.es.md)
 # Lab 01 — Manage Microsoft Entra ID Identities (AZ-104)
 
 ## Objective
