@@ -1,3 +1,4 @@
+**🇺🇸 English** | [🇲🇽 Español](cleanup.es.md)
 # Lab 01 — Resource Cleanup Verification
 
 To keep the Microsoft Entra ID tenant clean after completing the lab:
