@@ -14,4 +14,5 @@ Para mantener limpio el tenant de Microsoft Entra ID tras finalizar el laborator
 ```bash
 az ad group delete --group "IT Lab Administrators"
 az ad user delete --id "az104-user1@<tu-dominio>.onmicrosoft.com"
+az ad user delete --id "<guest-user-object-id>"
 ```
