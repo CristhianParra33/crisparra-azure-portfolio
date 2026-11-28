@@ -1,64 +1,64 @@
-# Lab 02b - Manage Governance via Azure Policy
+# AZ-104 Lab 02b — Manage Governance via Azure Policy
+
+🌐 **Language:** **English** | [Español](README.es.md)  
+🧹 **Cleanup Guide:** [cleanup.md](cleanup.md)
 
 ## Overview
-In this lab, I implemented governance controls using **Azure Policy**, **resource tags**, and **resource locks** to enforce standards and protect resources.
 
-## Objectives
-- Apply tags to a resource group.
-- Enforce tags using an Azure Policy assignment.
-- Remediate non-compliant resources using a Modify policy.
-- Configure and validate resource locks.
+This lab implements governance controls in Microsoft Azure using **Resource Tags**, **Azure Policy** (`Deny` and `Modify` effects with Managed Identity remediation), and **Resource Locks** (`Delete` lock inheritance) scoped to a dedicated Resource Group (`az104-rg2`).
 
----
+## Architecture & Lab Scope
 
-## Task 1: Create a resource group and assign tags
-![01](./images/01_lab02b_create_rg_basics.png)
-![02](./images/02_lab02b_create_rg_tags.png)
-![03](./images/03_lab02b_resource_groups_list.png)
+| Parameter | Value |
+| :--- | :--- |
+| **Subscription** | `Azure subscription 1` |
+| **Resource Group** | `az104-rg2` (`East US`) |
+| **Standard Tag** | `Cost Center: 000` |
+| **Test Resource** | `az104st02b2026` (Storage Account, `Standard_LRS`, `East US`) |
+| **Resource Lock** | `rg-lock` (`Delete` lock applied at Resource Group scope) |
 
 ---
 
-## Task 2: Enforce tagging with Azure Policy (Deny)
-![04](./images/04_lab02b_policy_definitions_list.png)
-![05](./images/05_lab02b_policy_definition_require_tag_filtered.png)
-![06](./images/06_lab02b_assign_require_tag_scope_selector.png)
-![07](./images/07_lab02b_assign_require_tag_scope_set.png)
-![08](./images/08_lab02b_assign_require_tag_details.png)
-![09](./images/09_lab02b_assign_require_tag_parameters.png)
-![10](./images/10_lab02b_require_tag_assignment_created_success.png)
-![11](./images/11_lab02b_storage_validation_error_requestdisallowedbypolicy.png)
+## Lab Tasks & Evidence
+
+### Task 1 — Create Resource Group and Apply Governance Tag
+Created the resource group `az104-rg2` in `East US` and assigned the tag `Cost Center: 000` to establish a baseline for cost tracking and policy inheritance.
+
+![Resource Group Tags](screenshots/lab02b_01_rg_tags.jpg)
 
 ---
 
-## Task 3: Remediate tagging with Azure Policy (Modify / Inherit Tag)
-![12](./images/12_lab02b_policy_tasks_list_require_cost_center.png)
-![13](./images/13_lab02b_assign_inherit_tag_scope_selector.png)
-![14](./images/14_lab02b_assign_inherit_tag_select_definition.png)
-![15](./images/15_lab02b_assign_inherit_tag_parameters.png)
-![16](./images/16_lab02b_assign_inherit_tag_remediation.png)
-![17](./images/17_lab02b_policy_assignments_list_inherit_cost_center.png)
-![18](./images/18_lab02b_storage_creation_validation_passed.png)
-![19](./images/19_lab02b_storage_deployment_in_progress.png)
-![20](./images/20_lab02b_storage_account_overview_created.png)
-![21](./images/21_lab02b_storage_account_tags_cost_center_000.png)
+### Task 2 — Enforce Tagging with Azure Policy (`Deny` Effect)
+Assigned the built-in policy definition **`Require a tag and its value on resources`** scoped specifically to `Azure subscription 1/az104-rg2`:
+
+- **Assignment Name:** `Require Cost Center tag and its value on resources`
+- **Parameters:** `Tag Name = Cost Center`, `Tag Value = 000`
+- **Custom Non-Compliance Message:** `Resource must have the Cost Center tag with value 000.`
+
+![Require Tag Policy Assigned](screenshots/lab02b_02_policy_require_tag_assigned.jpg)
+
+#### Validation Test (Blocked Deployment)
+Attempted to deploy Storage Account `az104st02b2026` inside `az104-rg2` without any tags. Azure Policy intercepted the deployment at validation time and returned the custom non-compliance message.
+
+![Policy Deny Validation Error](screenshots/lab02b_03_policy_deny_validation.jpg)
 
 ---
 
-## Task 4: Configure and test resource locks
-![22](./images/22_lab02b_resource_group_locks_empty.png)
-![23](./images/23_lab02b_add_lock_dialog_rg_lock_delete.png)
-![24](./images/24_lab02b_lock_created_rg_lock.png)
-![25](./images/25_lab02b_delete_rg_confirmation.png)
-![26](./images/26_lab02b_delete_rg_error_locked.png)
+### Task 3 — Automate Tag Inheritance (`Modify` Effect + Remediation)
+Removed the previous `Deny` policy assignment and assigned the built-in policy **`Inherit a tag from the resource group if missing`** scoped to `Azure subscription 1/az104-rg2`:
 
----
+- **Assignment Name:** `Inherit the Cost Center tag and its value from the resource group if missing`
+- **Parameters:** `Tag Name = Cost Center`
+- **Remediation:** Enabled remediation task with a **System-assigned Managed Identity** (`East US`).
 
-## Key takeaways
-- **Tags** help organize resources and improve reporting.
-- **Azure Policy** enforces standards (Deny) and can remediate resources (Modify).
-- **Remediation tasks** help bring existing resources into compliance.
-- **Resource locks** prevent accidental deletion/modification.
+![Inherit Tag Policy Assigned](screenshots/lab02b_04_policy_inherit_tag_assigned.jpg)
 
-## Cleanup
+#### Validation Test (Automatic Tag Injection)
+Deployed Storage Account `az104st02b2026` (`Standard_LRS`, `East US`) inside `az104-rg2` without specifying `--tags`. Azure Policy automatically evaluated the `Modify` rule during provisioning and inherited `Cost Center: 000` from the parent Resource Group.
 
-- [cleanup.md](./cleanup.md)
+```bash
+az storage account create \
+  --name az104st02b2026 \
+  --resource-group az104-rg2 \
+  --location eastus \
+  --sku Standard_LRS
