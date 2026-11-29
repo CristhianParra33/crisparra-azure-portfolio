@@ -1,54 +1,143 @@
-# Lab 03 - Manage Azure Resources using ARM Templates (PowerShell, Azure CLI y Bicep)
+# AZ-104 Lab 03 — Manage Azure Resources by Using ARM Templates, PowerShell, CLI & Bicep
 
-## Objetivo
-En este laboratorio practiqué despliegues de infraestructura como código (IaC) usando:
-- ARM Template + **Cloud Shell (PowerShell)**
-- ARM Template + **Cloud Shell (Bash) con Azure CLI**
-- **Bicep** + **Azure CLI**
+🌐 **Language:** **English** | [Español](README.es.md)  
+🧹 **Cleanup Guide:** [cleanup.md](cleanup.md)
 
-> Resource Group: `az104-rg3`
+## Overview
 
----
+This lab demonstrates Infrastructure as Code (IaC) and multi-tool resource management in Microsoft Azure by provisioning five **Managed Disks** inside a single Resource Group (`az104-rg3`) using five distinct deployment approaches: **Exported ARM Template**, **ARM Template Deployment**, **Azure PowerShell**, **Azure CLI**, and **Azure Bicep**.
 
-## Task 3 - Cloud Shell (PowerShell) + ARM Template
-En esta tarea validé el Resource Group, subí los archivos `template.json` y `parameters.json` a Cloud Shell, corregí el contexto de suscripción y ejecuté el despliegue con PowerShell para crear `az104-disk3`.
+## Architecture & Lab Scope
 
-**Evidencias:**
-![RG3 resources (disk1 & disk2)](./screenshots/02_RG3_resources_disk1_disk2.png)
-![RG3 deployments list](./screenshots/03_RG3_deployments_list.png)
-![Cloud Shell upload details](./screenshots/07_CloudShell_upload_details_parameters_template.png)
-![parameters.json edited (disk3)](./screenshots/13_parameters_json_edited_disk3.png)
-![New-AzResourceGroupDeployment succeeded (disk3)](./screenshots/19_New_AzResourceGroupDeployment_succeeded_disk3.png)
-![Get-AzDisk (disk1 disk2 disk3)](./screenshots/20_Get_AzDisk_list_disks_1_2_3.png)
+| Parameter | Value |
+| :--- | :--- |
+| **Subscription** | `Azure subscription 1` |
+| **Resource Group** | `az104-rg3` (`East US`) |
+| **Deployment Mode** | `Incremental` |
+| **Disks 1–4 (`az104-disk1` to `az104-disk4`)** | `32 GiB` · `Standard_LRS` (Standard HDD) |
+| **Disk 5 (`az104-disk5`)** | `32 GiB` · `StandardSSD_LRS` (Standard SSD via Bicep) |
 
 ---
 
-## Task 4 - Cloud Shell (Bash) + Azure CLI + ARM Template
-En esta tarea edité `parameters.json` para crear `az104-disk4` y desplegué el template usando Azure CLI.
+## Lab Tasks & Evidence
 
-**Evidencias:**
-![Bash started](./screenshots/01_Bash_shell_started.png)
-![Bash pwd + ls (files present)](./screenshots/02_Bash_pwd_ls_files_present.png)
-![parameters.json edited (disk4)](./screenshots/03_parameters_json_edited_disk4.png)
-![az deployment group create output (part 1)](./screenshots/06_az_deployment_group_create_output_part1.png)
-![az disk list (clean view, includes disk4)](./screenshots/10_az_disk_list_clean_view.png)
+### Task 1 — Provision Initial Disk & Export ARM Template (`az104-disk1`)
+Created the resource group `az104-rg3` (`East US`) and deployed `az104-disk1` (`32 GiB`, `Standard_LRS`), then inspected and exported its declarative JSON definition from **Automation → Export template** in the Azure Portal.
 
----
+```bash
+az group create --name az104-rg3 --location eastus -o table
 
-## Task 5 - Bicep + Azure CLI (Cloud Shell Bash)
-En esta tarea subí `azuredeploydisk.bicep`, modifiqué parámetros para crear `az104-disk5` (32 GiB, StandardSSD_LRS) y desplegué con Azure CLI.
+az disk create \
+  --resource-group az104-rg3 \
+  --name az104-disk1 \
+  --location eastus \
+  --size-gb 32 \
+  --sku Standard_LRS
+```
 
-**Evidencias:**
-![ls shows azuredeploydisk.bicep](./screenshots/01_ls_shows_azuredeploydisk_bicep.png)
-![bicep open in editor](./screenshots/02_azuredeploydisk_bicep_open_in_editor.png)
-![bicep edits (disk5 + size 32)](./screenshots/03_bicep_edits_managedDiskName_disk5_and_size32.png)
-![bicep edits (sku StandardSSD_LRS)](./screenshots/04_bicep_edits_sku_StandardSSD_LRS.png)
-![bicep deployment succeeded](./screenshots/05_bicep_deployment_output_succeeded.png)
-![az disk list (includes disk5)](./screenshots/06_az_disk_list_with_disk5_StandardSSD_LRS.png)
+![Export ARM template for az104-disk1](screenshots/lab03_01_disk1_export_template.jpg)
 
 ---
 
-## Cleanup (Importante)
-Al finalizar el laboratorio, se recomienda eliminar el Resource Group para evitar costos.
+### Task 2 — Deploy Managed Disk Using Parameterized ARM Template (`az104-disk2`)
+Authored reusable `template.json` and `parameters.json` files separating resource structure from input values, deployed `az104-disk2` (`arm-deploy-disk2`), and verified the deployment record in **az104-rg3 → Settings → Deployments**.
 
-![Delete RG confirmation](./screenshots/01_Delete_RG_confirmation.png)
+```bash
+az deployment group create \
+  --name arm-deploy-disk2 \
+  --resource-group az104-rg3 \
+  --template-file template.json \
+  --parameters parameters.json
+```
+
+![ARM template deployment status for az104-disk2](screenshots/lab03_02_portal_arm_deployment_disk2.jpg)
+
+---
+
+### Task 3 — Deploy ARM Template via Azure PowerShell (`az104-disk3`)
+Updated `parameters.json` to target `az104-disk3`, executed an incremental deployment with `New-AzResourceGroupDeployment` (`ps-deploy-disk3`) in Azure Cloud Shell (PowerShell), and validated all three existing disks with `Get-AzDisk`.
+
+```powershell
+New-AzResourceGroupDeployment `
+  -Name 'ps-deploy-disk3' `
+  -ResourceGroupName 'az104-rg3' `
+  -TemplateFile './template.json' `
+  -TemplateParameterFile './parameters.json'
+
+Get-AzDisk -ResourceGroupName 'az104-rg3' |
+  Select-Object Name, Location, DiskSizeGB, @{N='SKU';E={$_.Sku.Name}} |
+  Format-Table -AutoSize
+```
+
+![PowerShell ARM deployment for az104-disk3](screenshots/lab03_03_powershell_deployment_disk3.jpg)
+
+---
+
+### Task 4 — Deploy ARM Template via Azure CLI (`az104-disk4`)
+Reused the same `template.json` with an updated parameter value for `az104-disk4`, ran `az deployment group create` (`cli-deploy-disk4`), and verified four provisioned disks via `az disk list`.
+
+```bash
+az deployment group create \
+  --name cli-deploy-disk4 \
+  --resource-group az104-rg3 \
+  --template-file ./template.json \
+  --parameters ./parameters.json
+
+az disk list \
+  --resource-group az104-rg3 \
+  --query '[].{Name:name, Location:location, SKU:sku.name}' \
+  -o table
+```
+
+![Azure CLI ARM deployment for az104-disk4](screenshots/lab03_04_cli_deployment_disk4.jpg)
+
+---
+
+### Task 5 — Deploy Managed Disk Using Azure Bicep (`az104-disk5`)
+Defined `azuredeploydisk.bicep` with `skuName = 'StandardSSD_LRS'` and `diskSizeGB = 32`, deployed `az104-disk5` (`bicep-deploy-disk5`), and validated all five managed disks in `az104-rg3` confirming the SKU upgrade on `az104-disk5`.
+
+```bicep
+param managedDiskName string = 'az104-disk5'
+param location string = resourceGroup().location
+param skuName string = 'StandardSSD_LRS'
+param diskSizeGB int = 32
+
+resource managedDisk 'Microsoft.Compute/disks@2023-04-02' = {
+  name: managedDiskName
+  location: location
+  sku: {
+    name: skuName
+  }
+  properties: {
+    creationData: {
+      createOption: 'Empty'
+    }
+    diskSizeGB: diskSizeGB
+  }
+}
+```
+
+```bash
+az deployment group create \
+  --name bicep-deploy-disk5 \
+  --resource-group az104-rg3 \
+  --template-file ./azuredeploydisk.bicep
+
+az disk list \
+  --resource-group az104-rg3 \
+  --query '[].{Name:name, Location:location, SizeGB:(diskSizeGB || diskSizeGb), SKU:sku.name}' \
+  -o table
+```
+
+![Azure Bicep deployment for az104-disk5](screenshots/lab03_05_bicep_deployment_disk5.jpg)
+
+---
+
+## Key Takeaways for AZ-104
+- **Declarative Reusability:** Separating `template.json` from `parameters.json` enables repeatable deployments across environments (Dev/QA/Prod) without editing core resource definitions.
+- **Incremental vs. Complete Deployment Mode:** Default `Incremental` deployments leave unchanged resources in the target Resource Group untouched; `Complete` mode deletes any resource in the Resource Group not declared in the template.
+- **ARM JSON vs. Bicep:** Bicep compiles transparently into standard ARM JSON during deployment (`az deployment group create` / `New-AzResourceGroupDeployment`) while offering cleaner syntax, native type validation, and easier maintenance.
+- **Cloud Shell Context:** Ephemeral Cloud Shell sessions can reset local files when switching shells via the toolbar; executing `az` commands directly inside PowerShell (or keeping templates in persistent storage) preserves working files across tasks.
+
+## Cleanup
+All five managed disks and `az104-rg3` were removed after validation. See [cleanup.md](cleanup.md) for verification evidence and commands.
