@@ -1,102 +1,200 @@
-# Lab 04 - Manage Virtual Networking
+# Lab 04 – Implement Virtual Networking (AZ-104)
 
-Evidencias del laboratorio: creación y configuración de VMs y redes virtuales, reglas NSG, VNet peering, pruebas de conectividad y limpieza del Resource Group.
+🌐 **Language:** English | [Español](./README.es.md)  
+🧹 **Cleanup Guide:** [cleanup.md](./cleanup.md) | [cleanup.es.md](./cleanup.es.md)
 
----
+## Overview
 
-## 1) VM1 (creación) + troubleshooting
-**Deployment en progreso**
-![VM1 deployment in progress](screenshots/lab04_01_vm1_deployment_in_progress.png)
+This lab implements a segmented virtual networking foundation in Microsoft Azure using **Azure CLI (Cloud Shell)**. It covers Virtual Network (VNet) and subnet segmentation, micro-segmentation with Application Security Groups (ASGs) and Network Security Groups (NSGs), and both **Public** and **Private Azure DNS** name resolution.
 
-**Error en el deployment**
-![VM1 deployment error](screenshots/lab04_02_vm1_deployment_error.png)
+## Architecture & Provisioned Resources
 
----
+All resources were deployed in the **`eastus`** region (DNS zones are global resources) under resource group **`az104-rg4`**:
 
-## 2) VM1 (eliminación) + limpieza del RG
-**Eliminar VM1 (diálogo de borrado)**
-![Delete VM1 dialog](screenshots/lab04_03_vm1_delete_dialog.png)
-
-**Error al eliminar (AllocationFailed / recursos asociados)**
-![Delete VM1 AllocationFailed](screenshots/lab04_04_vm1_delete_error_allocation_failed.png)
-
-**Recursos en RG antes del cleanup**
-![RG resources before cleanup](screenshots/lab04_05_rg4_resources_before_cleanup.png)
-
-**RG después de borrar VM1 (recursos restantes)**
-![RG resources after VM deleted](screenshots/lab04_06_rg4_resources_after_vm_deleted.png)
-
-**RG con solo VNets**
-![RG resources only VNets](screenshots/lab04_07_rg4_resources_only_vnets.png)
+| Resource Name | Type | Configuration / Key Details |
+| :--- | :--- | :--- |
+| `az104-rg4` | Resource Group | Region: `eastus` |
+| `CoreServicesVnet` | Virtual Network | Address space `10.20.0.0/16` (`SharedServicesSubnet`: `10.20.10.0/24`, `DatabaseSubnet`: `10.20.20.0/24`) |
+| `ManufacturingVnet` | Virtual Network | Address space `10.30.0.0/16` (`SensorSubnet1`: `10.30.20.0/24`, `SensorSubnet2`: `10.30.21.0/24`) |
+| `asg-web` | Application Security Group | Logical grouping target for web-tier workloads |
+| `myNSGSecure` | Network Security Group | Associated with `SharedServicesSubnet`; inbound rule `AllowASG` (Priority `100`, TCP `80,443` → `asg-web`) |
+| `contoso-lab04.com` | Public DNS Zone | `A` record `www` → `10.1.1.4` (TTL `3600`), validated via `nslookup` |
+| `private.contoso-lab04.com` | Private DNS Zone | Linked to `ManufacturingVnet` (`manufacturing-link`, auto-registration disabled); `A` record `sensorvm` → `10.1.1.4` |
 
 ---
 
-## 3) VM1 (Networking) en CoreServicesVnet
-**Crear VM1 - Networking (CoreServicesVnet / SharedServicesSubnet)**
-![VM1 networking CoreServices](screenshots/lab04_08_vm1_create_network_coreservices.png)
+## Step-by-Step Implementation (Azure CLI / Cloud Shell)
 
-**Deployment completado**
-![VM1 deployment completed](screenshots/lab04_09_vm1_deployment_completed.png)
+### 0. Initialize Variables & Resource Group
 
-**VM1 Overview**
-![VM1 overview](screenshots/lab04_10_vm1_overview.png)
+```bash
+RG="az104-rg4"
+LOC="eastus"
+DOMAIN="contoso-lab04.com"
+PRIVATE_DOMAIN="private.contoso-lab04.com"
 
-**VM1 - Network configuration**
-![VM1 network configuration](screenshots/lab04_11_vm1_network_configuration.png)
-
-**NSG inbound: RDP 3389 permitido**
-![VM1 NSG inbound RDP](screenshots/lab04_12_vm1_nsg_inbound_rdp.png)
-
-**RDP a VM1 (pantalla de primer login)**
-![VM1 RDP first login](screenshots/lab04_13_vm1_rdp_first_login.png)
+az group create --name $RG --location $LOC
+```
 
 ---
 
-## 4) VM2 (sin IP pública) en ManufacturingVnet
-**Crear VM2 - Networking (ManufacturingVnet / SensorSubnet1, Public IP: None)**
-![VM2 networking Manufacturing](screenshots/lab04_14_vm2_create_network_manufacturing.png)
+### Task 1: Create `CoreServicesVnet` and Subnets
 
-**VM2 Overview**
-![VM2 overview](screenshots/lab04_15_vm2_overview.png)
+Provision the core services virtual network (`10.20.0.0/16`) with two `/24` subnets. Azure reserves 5 IP addresses per subnet (`.0`, `.1`, `.2`, `.3`, and `.255`), leaving **251 available IPs** in each subnet.
 
-**VM2 - Network configuration**
-![VM2 network configuration](screenshots/lab04_16_vm2_network_configuration.png)
+```bash
+az network vnet create \
+  --resource-group $RG \
+  --name CoreServicesVnet \
+  --location $LOC \
+  --address-prefix 10.20.0.0/16 \
+  --subnet-name SharedServicesSubnet \
+  --subnet-prefix 10.20.10.0/24
 
----
+az network vnet subnet create \
+  --resource-group $RG \
+  --vnet-name CoreServicesVnet \
+  --name DatabaseSubnet \
+  --address-prefix 10.20.20.0/24
+```
 
-## 5) VNet Peering (CoreServicesVnet ↔ ManufacturingVnet)
-**Formulario de peering (CoreServicesVnet → ManufacturingVnet)**
-![Add peering form](screenshots/lab04_17_add_peering_form_core_to_manufacturing.png)
-
-**Configuración remota (ManufacturingVnet)**
-![Peering remote config](screenshots/lab04_18_peering_remote_configuration.png)
-
-**Configuración local (CoreServicesVnet)**
-![Peering local config](screenshots/lab04_19_peering_local_configuration.png)
-
-**Peerings en CoreServicesVnet (Connected/Synced)**
-![CoreServices peerings connected](screenshots/lab04_20_peerings_coreservices_connected.png)
-
-**Peerings en ManufacturingVnet (Connected/Synced)**
-![Manufacturing peerings connected](screenshots/lab04_21_peerings_manufacturing_connected.png)
+![CoreServicesVnet Subnets](./screenshots/lab04_01_coreservices_vnet_subnets.jpg)
 
 ---
 
-## 6) Pruebas de conectividad y acceso (Nested RDP)
-**Desde VM1: Test-NetConnection a VM2:3389 (Success)**
-![Test-NetConnection to VM2 3389](screenshots/lab04_22_vm1_testnetconnection_to_vm2_3389.png)
+### Task 2: Create `ManufacturingVnet` and Subnets
 
-**Nested RDP (VM1 → VM2)**
-![Nested RDP VM1 to VM2](screenshots/lab04_23_nested_rdp_vm1_to_vm2.png)
+Provision the manufacturing virtual network (`10.30.0.0/16`) with two dedicated sensor subnets (`10.30.20.0/24` and `10.30.21.0/24`), reproducing the lab's IaC template topology via Azure CLI.
 
-**Dentro de VM2: ipconfig + hostname**
-![VM2 ipconfig hostname](screenshots/lab04_24_vm2_ipconfig_hostname.png)
+```bash
+az network vnet create \
+  --resource-group $RG \
+  --name ManufacturingVnet \
+  --location $LOC \
+  --address-prefix 10.30.0.0/16 \
+  --subnet-name SensorSubnet1 \
+  --subnet-prefix 10.30.20.0/24
+
+az network vnet subnet create \
+  --resource-group $RG \
+  --vnet-name ManufacturingVnet \
+  --name SensorSubnet2 \
+  --address-prefix 10.30.21.0/24
+```
+
+![ManufacturingVnet Subnets](./screenshots/lab04_02_manufacturing_vnet_template.jpg)
 
 ---
 
-## 7) Cleanup final (borrar RG)
-**Eliminando az104-rg4 (en progreso)**
-![Delete RG in progress](screenshots/lab04_25_delete_rg4_in_progress.png)
+### Task 3: Configure ASG (`asg-web`) and NSG (`myNSGSecure`)
 
-**RG eliminado correctamente**
-![RG deleted success](screenshots/lab04_26_rg4_deleted_success.png)
+Create an Application Security Group (`asg-web`) and a Network Security Group (`myNSGSecure`), associate the NSG with `SharedServicesSubnet`, and add an inbound rule at priority `100` to allow HTTP/HTTPS (`80,443` TCP) traffic specifically toward workloads tagged with `asg-web`, overriding the default `DenyAllInBound` rule (`65500`).
+
+```bash
+az network asg create \
+  --resource-group $RG \
+  --name asg-web \
+  --location $LOC
+
+az network nsg create \
+  --resource-group $RG \
+  --name myNSGSecure \
+  --location $LOC
+
+az network vnet subnet update \
+  --resource-group $RG \
+  --vnet-name CoreServicesVnet \
+  --name SharedServicesSubnet \
+  --network-security-group myNSGSecure
+
+az network nsg rule create \
+  --resource-group $RG \
+  --nsg-name myNSGSecure \
+  --name AllowASG \
+  --priority 100 \
+  --direction Inbound \
+  --access Allow \
+  --protocol Tcp \
+  --source-address-prefixes '*' \
+  --source-port-ranges '*' \
+  --destination-asgs asg-web \
+  --destination-port-ranges 80 443
+```
+
+![NSG Inbound Rule AllowASG](./screenshots/lab04_03_nsg_asg_rule.jpg)
+
+---
+
+### Task 4: Configure Public Azure DNS and Validate Resolution
+
+Create a Public DNS Zone (`contoso-lab04.com`), add an `A` record for `www` pointing to `10.1.1.4`, and verify name resolution directly against the authoritative Azure DNS name server using `nslookup`.
+
+```bash
+az network dns zone create \
+  --resource-group $RG \
+  --name $DOMAIN
+
+az network dns record-set a add-record \
+  --resource-group $RG \
+  --zone-name $DOMAIN \
+  --record-set-name www \
+  --ipv4-address 10.1.1.4 \
+  --ttl 3600
+
+NS=$(az network dns zone show \
+  --resource-group $RG \
+  --name $DOMAIN \
+  --query "nameServers[0]" -o tsv)
+
+nslookup www.$DOMAIN $NS
+```
+
+![Public DNS Zone and nslookup Validation](./screenshots/lab04_04_public_dns_nslookup.jpg)
+
+---
+
+### Task 5: Configure Private Azure DNS and Virtual Network Link
+
+Create a Private DNS Zone (`private.contoso-lab04.com`), link it to `ManufacturingVnet` (`manufacturing-link`) with auto-registration disabled, and create a static `A` record (`sensorvm` → `10.1.1.4`) for internal name resolution.
+
+```bash
+az network private-dns zone create \
+  --resource-group $RG \
+  --name $PRIVATE_DOMAIN
+
+az network private-dns link vnet create \
+  --resource-group $RG \
+  --zone-name $PRIVATE_DOMAIN \
+  --name manufacturing-link \
+  --virtual-network ManufacturingVnet \
+  --registration-enabled false
+
+az network private-dns record-set a add-record \
+  --resource-group $RG \
+  --zone-name $PRIVATE_DOMAIN \
+  --record-set-name sensorvm \
+  --ipv4-address 10.1.1.4
+
+az network private-dns link vnet list \
+  --resource-group $RG \
+  --zone-name $PRIVATE_DOMAIN -o table
+```
+
+![Private DNS Zone and VNet Link](./screenshots/lab04_05_private_dns_zone.jpg)
+
+---
+
+## Cleanup & Cost Control
+
+After verifying all configurations, the resource group `az104-rg4` was deleted to prevent ongoing charges from Azure Public and Private DNS zones. Full cleanup commands and verification steps are documented in [cleanup.md](./cleanup.md).
+
+![Cleanup Verification](./screenshots/lab04_06_cleanup.jpg)
+
+---
+
+## Key Technical Takeaways (AZ-104)
+
+* **Subnet IP Math:** Every Azure subnet reserves 5 IP addresses (`.0` network, `.1` default gateway, `.2`/`.3` Azure DNS mapping, `.255` broadcast), so a `/24` subnet yields `251` usable host addresses.
+* **NSG + ASG Decoupling:** Using Application Security Groups as rule destinations decouples security rules from static IP addresses, making micro-segmentation easier to maintain at scale.
+* **NSG Rule Evaluation:** Rules are processed in ascending priority order (`100`–`4096`); the first matching rule stops evaluation. Default rules (`65000`, `65001`, `65500`) cannot be deleted, only overridden.
+* **Public vs. Private DNS:** Public DNS zones require delegating domain NS records at a registrar for global internet resolution (testable directly against Azure's `ns1-xx.azure-dns.com`), while Private DNS zones resolve internally only for linked VNets.
