@@ -8,7 +8,7 @@ Each lab documents architecture, implementation steps, sanitized portal/CLI evid
 ## Core Skills Covered
 - **Identity & Access:** Microsoft Entra ID, RBAC, Management Groups, Subscriptions
 - **Governance & Compliance:** Azure Policy (`Deny` / `Modify` + Managed Identity remediation), Resource Tags, Resource Locks
-- **Compute & Networking:** Virtual Networks (VNets), NSGs, Linux VMs, Nginx
+- **Compute & Networking:** Virtual Networks (VNets), Subnets, NSGs, ASGs, Azure DNS (Public & Private), Linux VMs, Nginx
 - **Storage & Deployment:** Storage Accounts (Blob/File), Managed Disks, ARM Templates, Azure PowerShell, Azure CLI, Bicep
 - **Operations & Cost Control:** Azure Monitor, Alerts, Log Analytics, automated cleanup
 
@@ -20,7 +20,7 @@ Each lab documents architecture, implementation steps, sanitized portal/CLI evid
 | **Lab 02a** | Manage Subscriptions and RBAC | [EN](./labs/02a-manage-subscriptions-rbac/README.md) · [ES](./labs/02a-manage-subscriptions-rbac/README.es.md) | [Guide](./labs/02a-manage-subscriptions-rbac/cleanup.md) | ✅ |
 | **Lab 02b** | Manage Governance via Azure Policy | [EN](./labs/02b-manage-governance-azure-policy/README.md) · [ES](./labs/02b-manage-governance-azure-policy/README.es.md) | [Guide](./labs/02b-manage-governance-azure-policy/cleanup.md) | ✅ |
 | **Lab 03** | Manage Azure Resources (ARM, PowerShell, CLI & Bicep) | [EN](./labs/03-manage-azure-resources/README.md) · [ES](./labs/03-manage-azure-resources/README.es.md) | [Guide](./labs/03-manage-azure-resources/cleanup.md) | ✅ |
-| **Lab 04** | Manage Virtual Networking | [EN](./labs/04-manage-virtual-networking/README.md) | — | ✅ |
+| **Lab 04** | Implement Virtual Networking (VNets, NSG/ASG & Azure DNS) | [EN](./labs/04-manage-virtual-networking/README.md) · [ES](./labs/04-manage-virtual-networking/README.es.md) | [Guide](./labs/04-manage-virtual-networking/cleanup.md) | ✅ |
 | **Extra Lab** | Linux VM + Nginx + Azure Monitor + Alerts | [EN](./labs/Extra-linux-nginx-monitor-alerts/README.md) | — | ✅ |
 
 ## Repository Standards
